@@ -78,6 +78,8 @@ The SDK may download the Temporal test server on its first run. The scripted pro
 | Read through MCP | Protocol session and strict output contract | `test_real_mcp_read` |
 | Trace correlation | Actual OpenTelemetry exporter | `test_actual_otel_span_matches_local_trace` |
 
+Observed recovery test: the worker was killed after the refund committed; the replacement retried the Activity, returned its existing receipt, and left exactly one write.
+
 [Observed recovery evidence](docs/evidence/worker-recovery.json) · [Architecture and boundaries](docs/ARCHITECTURE.md) · [Code reading guide](docs/LEARN.md).
 
 ## Scope
