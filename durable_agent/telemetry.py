@@ -34,7 +34,7 @@ class Telemetry:
         context=trace.set_span_in_context(NonRecordingSpan(SpanContext(
             trace_id=int(tid,16), span_id=int(tid[:16],16), is_remote=True,
             trace_flags=TraceFlags(TraceFlags.SAMPLED), trace_state=TraceState())))
-        result={"step":name,"attempt":attempt,"trace_id":tid,
+        result={"step":name,"attempt":attempt,"trace_id":tid,"started_at":time.time(),
                 "input_tokens":None,"output_tokens":None,"estimated_cost_usd":None,
                 "outcome":"ok"}
         with self.tracer.start_as_current_span(name,context=context,

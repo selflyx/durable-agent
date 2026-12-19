@@ -1,0 +1,61 @@
+# Temporal/Postgres setup adapted from temporal-community/temporal-ai-agent.
+# Copyright (c) 2025 Steve Androulakis; MIT; LICENSES/temporal-ai-agent.txt.
+services:
+  postgres:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal-local-sample
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U temporal"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  temporal:
+    image: temporalio/auto-setup:1.27.2
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal-local-sample
+      POSTGRES_SEEDS: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7233:7233"
+  temporal-ui:
+    image: temporalio/ui:2.37.2
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    depends_on: [temporal]
+    ports: ["127.0.0.1:8080:8080"]
+  api:
+    build: .
+    environment: &agent-env
+      TEMPORAL_ADDRESS: temporal:7233
+      AGENT_DB: /data/sample.db
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-scripted}
+      LLM_MODEL: ${LLM_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: [agent-db:/data]
+    depends_on: [temporal]
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  worker:
+    build: .
+    command: ["python","-m","durable_agent.worker"]
+    environment: *agent-env
+    volumes: [agent-db:/data]
+    depends_on: [temporal]
+volumes:
+  temporal-db:
+  agent-db:
