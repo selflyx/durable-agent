@@ -1,0 +1,177 @@
+{
+  "after": {
+    "customer_id": "c",
+    "effect_count": 1,
+    "effects": [
+      {
+        "event_id": "crash",
+        "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+        "result": {
+          "amount_cents": 300,
+          "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+          "order_id": "o"
+        }
+      }
+    ],
+    "order_id": "o",
+    "refunded_cents": 300,
+    "total_cents": 1000
+  },
+  "before": {
+    "customer_id": "c",
+    "effect_count": 1,
+    "effects": [
+      {
+        "event_id": "crash",
+        "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+        "result": {
+          "amount_cents": 300,
+          "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+          "order_id": "o"
+        }
+      }
+    ],
+    "order_id": "o",
+    "refunded_cents": 300,
+    "total_cents": 1000
+  },
+  "trace": [
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.185,
+      "outcome": "ok",
+      "output_tokens": null,
+      "started_at": 1797696172.540535,
+      "step": "workflow.start",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.345,
+      "outcome": "ok",
+      "output_tokens": null,
+      "started_at": 1797696172.548847,
+      "step": "model.plan",
+      "tool": "lookup_order",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.09,
+      "outcome": "allowed",
+      "output_tokens": null,
+      "started_at": 1797696172.5567288,
+      "step": "policy.check",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.572,
+      "outcome": "ok",
+      "output_tokens": null,
+      "started_at": 1797696172.5646162,
+      "step": "tool.lookup_order",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.15,
+      "outcome": "ok",
+      "output_tokens": null,
+      "started_at": 1797696172.5731046,
+      "step": "model.plan",
+      "tool": "refund_order",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.085,
+      "outcome": "allowed",
+      "output_tokens": null,
+      "started_at": 1797696172.5810668,
+      "step": "policy.check",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.081,
+      "outcome": "waiting",
+      "output_tokens": null,
+      "started_at": 1797696172.588293,
+      "step": "approval.requested",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.112,
+      "outcome": "approve",
+      "output_tokens": null,
+      "started_at": 1797696172.6135547,
+      "step": "approval.decision",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": null,
+      "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+      "outcome": "waiting_for_worker_kill",
+      "output_tokens": null,
+      "step": "fault.after_commit",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 2,
+      "deduplicated": true,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 2.795,
+      "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+      "outcome": "ok",
+      "output_tokens": null,
+      "started_at": 1797696177.897055,
+      "step": "tool.refund_order",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    },
+    {
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "input_tokens": null,
+      "latency_ms": 0.351,
+      "outcome": "refund_committed",
+      "output_tokens": null,
+      "started_at": 1797696187.9375079,
+      "step": "workflow.finish",
+      "trace_id": "76f1e9c514f73324e5a8a91922a58604"
+    }
+  ],
+  "worker_killed": true,
+  "workflow": {
+    "approval": null,
+    "outcome": "refund_committed",
+    "phase": "finished",
+    "result": {
+      "amount_cents": 300,
+      "operation_key": "de4dcb75bba928935c4848d6f1619ac5d954506e551ec31d030f1fe3a1528f58",
+      "order_id": "o"
+    },
+    "status": "completed"
+  }
+}
