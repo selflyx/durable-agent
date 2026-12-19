@@ -32,7 +32,7 @@ class AgentActivities:
             except Exception:
                 # Do not propagate vendor response bodies (which may contain sensitive request details).
                 raise ApplicationError("provider call failed",type="ProviderError",non_retryable=True) from None
-            span.update(input_tokens=reply.input_tokens,output_tokens=reply.output_tokens,
+            span.update(provider_response=True,input_tokens=reply.input_tokens,output_tokens=reply.output_tokens,
                         estimated_cost_usd=reply.estimated_cost_usd)
             try:
                 result=parse_plan(reply.text)
