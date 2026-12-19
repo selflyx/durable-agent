@@ -1,0 +1,15 @@
+.env*
+!.env.example
+venv*/
+.venv*/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+dist/
+build/
+*.egg-info/
+*.db
+*.db-*
+artifacts/
