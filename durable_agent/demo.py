@@ -13,7 +13,7 @@ async def main():
     parser.add_argument("--goal",default="refund")
     args=parser.parse_args()
     event="demo-"+uuid.uuid4().hex[:12]
-    async with httpx.AsyncClient(base_url=args.base_url,timeout=15) as c:
+    async with httpx.AsyncClient(base_url=args.base_url,timeout=15,trust_env=False) as c:
         r=await c.post("/sample/orders",json={"order_id":event,"customer_id":"sample","total_cents":1200});r.raise_for_status()
         r=await c.post("/runs",json={"event_id":event,"order_id":event,"customer_id":"sample",
             "goal":args.goal,"amount_cents":300 if args.goal=="refund" else 0,"fault":args.fault});r.raise_for_status()
@@ -24,7 +24,8 @@ async def main():
             r=await c.get("/runs/"+event);r.raise_for_status();state=r.json()
             if state["phase"]=="awaiting_approval" and not approved:
                 print("Approving sample action:",state["approval"],flush=True)
-                await c.post("/runs/"+event+"/approval",json={"approval_id":state["approval"]["approval_id"],"decision":"approve","actor":"sample-reviewer"})
+                response=await c.post("/runs/"+event+"/approval",json={"approval_id":state["approval"]["approval_id"],"decision":"approve","actor":"sample-reviewer"})
+                response.raise_for_status()
                 approved=True
             if state["phase"]=="finished":
                 db=(await c.get("/sample/orders/"+event,params={"customer_id":"sample"})).json()

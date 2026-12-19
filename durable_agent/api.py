@@ -56,7 +56,7 @@ def create_app(service:AgentService|None=None):
     @app.get("/health")
     async def health():
         return {"status":"ok","contract_version":CONTRACT_VERSION,"provider":os.environ.get("AGENT_PROVIDER","scripted"),
-                "sample_data":True}
+                "model":os.environ.get("LLM_MODEL") or None,"sample_data":True}
 
     @app.post("/sample/orders",status_code=201)
     async def seed(order:Order):
