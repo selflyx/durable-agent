@@ -40,8 +40,7 @@ services:
       AGENT_DB: /data/sample.db
       AGENT_PROVIDER: ${AGENT_PROVIDER:-scripted}
       LLM_MODEL: ${LLM_MODEL:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_SAMPLE_FAULTS: ${AGENT_SAMPLE_FAULTS:-0}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
     volumes: [agent-db:/data]
     depends_on: [temporal]
@@ -54,7 +53,10 @@ services:
   worker:
     build: .
     command: ["python","-m","durable_agent.worker"]
-    environment: *agent-env
+    environment:
+      <<: *agent-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes: [agent-db:/data]
     depends_on: [temporal]
 volumes:
