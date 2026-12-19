@@ -1,5 +1,6 @@
 """Real Temporal integration tests with a deterministic model provider and sample DB."""
 import asyncio
+import json
 import os
 import sys
 import time
@@ -165,6 +166,8 @@ async def test_worker_process_killed_after_commit_resumes(env,tmp_path):
         assert after==before
         assert any(e["step"]=="tool.refund_order" and e["attempt"]>1 and e.get("deduplicated")
                    for e in store.traces("crash"))
+        print("RECOVERY_EVIDENCE "+json.dumps({"before":before,"after":after,"workflow":out,
+            "trace":store.traces("crash"),"worker_killed":True},sort_keys=True))
     finally:
         if p.returncode is None:
             p.kill()

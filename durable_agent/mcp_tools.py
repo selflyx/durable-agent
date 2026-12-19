@@ -10,6 +10,6 @@ async def lookup_policy(order_id):
         async with ClientSession(read,write) as session:
             await session.initialize()
             result=await session.call_tool("lookup_policy",{"order_id":order_id})
-            if result.isError or result.structuredContent is None:
+            if result.is_error or result.structured_content is None:
                 raise ValueError("MCP policy tool returned no valid result")
-            return PolicyResult.model_validate(result.structuredContent).model_dump()
+            return PolicyResult.model_validate(result.structured_content).model_dump()
