@@ -10,3 +10,5 @@ All Selflyx-authored code is MIT. Retained originals are in LICENSES.
 | All other application files, tests, fixtures and documentation | Authored for this showcase, using public SDK APIs | Selflyx | MIT |
 
 No upstream branding or artwork is included. The sample data is newly authored and contains no actual customer records. Dependencies retain their own licenses.
+
+Architecture drawings are original Selflyx layouts authored as editable Excalidraw scenes and exported using [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT). No upstream diagram is copied.
