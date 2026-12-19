@@ -30,7 +30,13 @@ async def main():
             if state["phase"]=="finished":
                 db=(await c.get("/sample/orders/"+event,params={"customer_id":"sample"})).json()
                 print(json.dumps({"event_id":event,"state":state,"database":db},indent=2))
-                if args.fault=="none" and (state["status"]!="completed" or db["effect_count"]!=(1 if args.goal=="refund" else 0)):
+                if args.fault=="none" and (
+                    state["status"]!="completed"
+                    or state["outcome"]!=("refund_committed" if args.goal=="refund" else "read_completed")
+                    or db["effect_count"]!=(1 if args.goal=="refund" else 0)
+                    or db["refunded_cents"]!=(300 if args.goal=="refund" else 0)
+                    or (args.goal=="refund" and not approved)
+                ):
                     raise RuntimeError("normal sample failed")
                 return
             await asyncio.sleep(.2)
