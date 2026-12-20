@@ -27,6 +27,12 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:7233:7233"
+    # The worker exits if it starts before auto-setup has registered the default namespace.
+    healthcheck:
+      test: ["CMD-SHELL","temporal operator namespace describe --address $$(hostname -i):7233 default"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
   temporal-ui:
     image: temporalio/ui:2.37.2
     environment:
@@ -43,7 +49,9 @@ services:
       AGENT_SAMPLE_FAULTS: ${AGENT_SAMPLE_FAULTS:-0}
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
     volumes: [agent-db:/data]
-    depends_on: [temporal]
+    depends_on:
+      temporal:
+        condition: service_healthy
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -58,7 +66,9 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes: [agent-db:/data]
-    depends_on: [temporal]
+    depends_on:
+      temporal:
+        condition: service_healthy
 volumes:
   temporal-db:
   agent-db:
