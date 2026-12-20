@@ -12,11 +12,12 @@ jobs:
           python-version: "3.12"
       - run: pip install '.[test]'
       - run: pytest -q
-  compose-smoke:
+  quickstart:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cp .env.example .env
       - run: docker compose up --build -d --wait
       - run: docker compose exec -T api python -m durable_agent.demo
       - if: always()
-        run: docker compose logs && docker compose down -v
+        run: docker compose down -v

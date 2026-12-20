@@ -172,3 +172,44 @@ async def test_worker_process_killed_after_commit_resumes(env,tmp_path):
         if p.returncode is None:
             p.kill()
             await p.wait()
+
+async def test_live_scenario_runner_terminates_worker_and_checks_receipt(env,tmp_path):
+    """Exercise the new runner's orchestration against a real worker, without paid API calls."""
+    from durable_agent.live_run import scenario
+    db=tmp_path/"live-run-crash.db"
+    store=Store(db)
+    child_env={**os.environ,"AGENT_DB":str(db),"AGENT_PROVIDER":"scripted",
+               "TEMPORAL_ADDRESS":env.client.service_client.config.target_host}
+    async def launch():
+        proc=await asyncio.create_subprocess_exec(sys.executable,"-m","durable_agent.worker",
+            env=child_env,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT)
+        while True:
+            line=await asyncio.wait_for(proc.stdout.readline(),timeout=15)
+            if b"worker ready" in line:return proc
+            if not line:raise AssertionError("worker exited before ready")
+    worker=await launch()
+    calls=[]
+    async def lifecycle(*args):
+        nonlocal worker
+        calls.append(args)
+        if args==("kill","-s","SIGKILL","worker"):
+            worker.kill()
+            await worker.wait()
+            assert worker.returncode!=0
+        elif args==("up","-d","--no-deps","worker"):
+            worker=await launch()
+        else:
+            raise AssertionError("unexpected lifecycle command")
+    try:
+        app=create_app(AgentService(env.client,store))
+        async with AsyncClient(transport=ASGITransport(app=app),base_url="http://test") as client:
+            result=await scenario(client,"crash-resume",tmp_path,worker_command=lifecycle)
+        assert result["passed"],result
+        assert calls==[("kill","-s","SIGKILL","worker"),("up","-d","--no-deps","worker")]
+        evidence=json.loads((tmp_path/"crash-resume.json").read_text())
+        assert evidence["worker_killed"] and evidence["before_kill"]==evidence["database"]
+        assert evidence["database"]["effect_count"]==1
+    finally:
+        if worker.returncode is None:
+            worker.kill()
+            await worker.wait()

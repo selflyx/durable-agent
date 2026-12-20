@@ -1,0 +1,55 @@
+name: Live model run
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AGENT_PROVIDER: litellm
+      AGENT_SAMPLE_FAULTS: "1"
+      LLM_MODEL: ${{ vars.LLM_MODEL || 'claude-sonnet-5-5' }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check live model credentials
+        run: |
+          case "$LLM_MODEL" in
+            gpt*|openai/*)
+              test -n "$OPENAI_API_KEY" || { echo "::error::OPENAI_API_KEY is missing"; exit 1; } ;;
+            claude*|anthropic/*)
+              test -n "$ANTHROPIC_API_KEY" || { echo "::error::ANTHROPIC_API_KEY is missing"; exit 1; } ;;
+            *) echo "::error::LLM_MODEL must select a supported provider"; exit 1 ;;
+          esac
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Start live sample stack
+        run: docker compose up --build -d --wait
+      - name: Run real model scenarios and collect evidence
+        run: python -m durable_agent.live_run --commit "$GITHUB_SHA"
+      - name: Publish measured report
+        if: always()
+        run: |
+          if [ -f artifacts/live-run/normal-refund.json ] && [ -f docs/evidence/live-run.md ]; then
+            cat docs/evidence/live-run.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Live run did not complete; inspect the failed step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-model-evidence
+          path: |
+            docs/evidence/live-run.md
+            artifacts/live-run/
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

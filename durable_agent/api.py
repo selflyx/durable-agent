@@ -13,6 +13,7 @@ from .storage import Store, Conflict, PolicyDenied
 from .telemetry import trace_id
 from .workflow import AgentWorkflow
 from .worker import connect
+from .providers import sample_faults_enabled
 
 class AgentService:
     def __init__(self,client:Client,store:Store):
@@ -56,7 +57,8 @@ def create_app(service:AgentService|None=None):
     @app.get("/health")
     async def health():
         return {"status":"ok","contract_version":CONTRACT_VERSION,"provider":os.environ.get("AGENT_PROVIDER","scripted"),
-                "model":os.environ.get("LLM_MODEL") or None,"sample_data":True}
+                "model":os.environ.get("LLM_MODEL") or None,"sample_data":True,
+                "sample_faults":os.environ.get("AGENT_PROVIDER","scripted")=="scripted" or sample_faults_enabled()}
 
     @app.post("/sample/orders",status_code=201)
     async def seed(order:Order):
@@ -66,8 +68,8 @@ def create_app(service:AgentService|None=None):
 
     @app.post("/runs",status_code=202)
     async def start(req:Request):
-        if req.fault!="none" and os.environ.get("AGENT_PROVIDER","scripted")!="scripted":
-            raise HTTPException(400,"fault injection requires scripted sample mode")
+        if req.fault!="none" and os.environ.get("AGENT_PROVIDER","scripted")!="scripted" and not sample_faults_enabled():
+            raise HTTPException(400,"live fault injection requires AGENT_SAMPLE_FAULTS=1 in sample mode")
         try: return await svc().start(req)
         except Conflict as exc: raise HTTPException(409,str(exc))
 

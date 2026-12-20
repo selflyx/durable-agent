@@ -29,7 +29,10 @@ class AgentActivities:
                 span["fault"]="rate_limit"
                 raise ApplicationError("provider rate limited",type="RateLimited",
                                        next_retry_delay=timedelta(seconds=1)) from e
-            span.update(input_tokens=reply.input_tokens,output_tokens=reply.output_tokens,
+            except Exception:
+                # Do not propagate vendor response bodies (which may contain sensitive request details).
+                raise ApplicationError("provider call failed",type="ProviderError",non_retryable=True) from None
+            span.update(provider_response=True,input_tokens=reply.input_tokens,output_tokens=reply.output_tokens,
                         estimated_cost_usd=reply.estimated_cost_usd)
             try:
                 result=parse_plan(reply.text)
