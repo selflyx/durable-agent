@@ -1,29 +1,16 @@
 # Durable Agent
 
-A recoverable AI tool-execution workflow that pauses for human approval and prevents duplicate sample refunds when a worker crashes.
+A recoverable AI tool-execution workflow that pauses for human approval and never repeats a sample refund when a worker crashes.
 
 Built and tested on sample data.
 
 ![Durable Agent architecture](docs/diagrams/architecture.svg)
 
-## What it proves
-
-- Workflow history survives worker termination; completed steps are replayed, not re-executed.
-- A deterministic policy checks proposed tools and arguments before any write. Approval is bound to the proposed action and expires closed.
-- The SQLite refund and idempotency record commit in the same transaction.
-- Model and tool output are schema-checked; retries are bounded.
-- Real OpenTelemetry spans and a live trace view expose attempts, outcomes and measured latency. Provider token usage and estimated cost are reported when available.
-
-A request comes in with a stable event ID and a sample order.
-Temporal persists the workflow, and a model activity proposes a tool call.
-The schema and deterministic policy reject unsafe proposals before execution.
-A refund waits for a matching human signal; expiry rejects it.
-The tool writes the refund and receipt atomically; retry returns the existing receipt.
-The trace shows the decision, retries and final outcome.
+<!-- ![Demo](docs/media/demo.gif) -->
 
 ## Quickstart
 
-Docker with Compose is required. Clone this repo, enter its directory and run exactly the commands used by the quickstart CI job. No API key is required for the scripted sample provider.
+Docker with Compose is required. Clone this repo, enter its directory and run exactly the commands of the `quickstart` CI job. No API key is needed: the scripted sample provider stands in for the model.
 
 ```sh
 cp .env.example .env
@@ -32,32 +19,50 @@ docker compose exec -T api python -m durable_agent.demo
 docker compose down -v
 ```
 
-Before the teardown command, open the trace URL printed by the demo, or inspect workflow history at [Temporal UI](http://localhost:8080). See [API docs](http://localhost:8000/docs). To demonstrate safe failure:
+Before the teardown command, open the trace URL printed by the demo, inspect workflow history in the [Temporal UI](http://localhost:8080) or read the [API docs](http://localhost:8000/docs). To see a safe failure:
 
 ```sh
 docker compose exec -T api python -m durable_agent.demo --fault malformed_tool_output
 docker compose exec -T api python -m durable_agent.demo --fault wrong_tool
 ```
 
-For the actual worker-kill test, use Python and the Temporal SDK test server:
+The full test suite, including the real worker kill, runs with Python and the Temporal SDK test server, as in the `pytest` CI job:
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
 pip install -e '.[test]'
-pytest -q -s tests/test_workflow.py::test_worker_process_killed_after_commit_resumes
 pytest -q
 ```
 
-The SDK may download the Temporal test server on its first run. The scripted provider makes failure paths reproducible; it is not a model-quality benchmark. To attach a real provider, copy `.env.example` to `.env`, set `AGENT_PROVIDER=litellm`, choose the model and its key. Fault injection is sample-only. Set `AGENT_SAMPLE_FAULTS=1` only in the isolated live sample stack.
+The SDK may download the Temporal test server on its first run.
 
-## Live model evidence
+## Failures and what catches them
 
-The manually dispatched [Live model run](.github/workflows/live-run.yml) uses the repository variable `LLM_MODEL` and the matching provider secret. Select **Actions → Live model run → Run workflow**. It checks the key, runs the real model against the sample scenarios, and uploads [live-run.md](docs/evidence/live-run.md) and raw traces. No paid calls run on regular PRs. The refund always needs approval; CI signals the sample reviewer automatically.
+| Failure | What catches it | Test |
+|---|---|---|
+| Worker killed after the refund commits, before the Activity completes | Temporal redelivery + receipt stored in the same transaction | `test_worker_process_killed_after_commit_resumes` |
+| Provider timeout / rate limit | Activity deadline and bounded backoff | `test_transient_provider_retry` |
+| Malformed model JSON | Schema validation and one repair | `test_schema_repair` |
+| Repeated invalid schema / wrong tool / malformed tool response | Safe terminal outcome, no write | `test_unsafe_outputs_stop_without_effect` |
+| Duplicate event / write retry | Stable workflow identity and unique operation key | `test_duplicate_delivery_approval_and_write`, `test_atomic_refund_deduplicates` |
+| Approval expires / is rejected | Durable timer and matching signal | `test_approval_timeout`, `test_approval_rejected` |
+| Read through MCP | Protocol session and strict output contract | `test_real_mcp_read` |
+| Trace correlation | Actual OpenTelemetry exporter | `test_actual_otel_span_matches_local_trace` |
+| Fault injection against a live model without opt-in | Explicit `AGENT_SAMPLE_FAULTS=1` guard | `test_live_faults_require_explicit_opt_in` |
+| Provider omits token usage | Usage stays null, never imputed | `test_evidence_never_invents_missing_usage` |
 
-[Recording guide](docs/VIDEO.md).
+All of these pass in the [main CI run](https://github.com/Rsjii/durable-agent/actions/runs/50623289230). The worker-kill test terminates a real worker process after the commit; the replacement retries the Activity, returns the stored receipt and leaves the refund written once. [Recorded recovery evidence](docs/evidence/worker-recovery.json).
 
-## Architecture (text version)
+## How it works
+
+1. **Request.** `api.py` receives a refund request with a stable event ID. A repeated event reuses the same Temporal workflow instead of starting a second one.
+2. **Plan.** `workflow.py` asks the model for one tool call through an Activity in `activities.py`. `providers.py` holds the scripted provider and the LiteLLM provider; the provider call has a deadline and a token ceiling.
+3. **Validate.** `contracts.py` rejects malformed or unknown output. One repair is allowed per planning step, then the run fails safely.
+4. **Policy.** A deterministic check in `workflow.py` allows only `lookup_order` first, then a `refund_order` whose arguments match the request and the looked-up order. Anything else ends as `policy_denied` before any write.
+5. **Approval.** The refund waits for a human signal bound to the exact action. A durable timer rejects it when the deadline passes.
+6. **Write.** `storage.py` writes the refund and an idempotency key, `sha256(event_id, tool, args)`, as a primary key in the same SQLite transaction. A retried Activity finds the key and returns the existing receipt.
+7. **Trace.** `telemetry.py` emits OpenTelemetry spans and a JSON trace with attempts, outcomes and latency. Provider tokens and estimated cost are recorded when the provider returns them.
 
 ```mermaid
 flowchart LR
@@ -77,26 +82,15 @@ flowchart LR
   O -->|Run trace| U
 ```
 
-## Failure evidence
+[Architecture and boundaries](docs/ARCHITECTURE.md) · [Code reading guide](docs/LEARN.md) · [Recording guide](docs/VIDEO.md)
 
-| Failure | What catches it | Test |
-|---|---|---|
-| Worker killed after commit, before Activity completion | Temporal retry + transaction receipt | `test_worker_process_killed_after_commit_resumes` |
-| Provider timeout / rate limit | Activity timeout and backoff | `test_transient_provider_retry` |
-| Malformed model JSON | Schema validation and repair | `test_schema_repair` |
-| Repeated invalid schema / wrong tool / malformed tool response | Safe terminal outcome | `test_unsafe_outputs_stop_without_effect` |
-| Duplicate event / write retry | Stable identity and unique operation receipt | `test_duplicate_delivery_approval_and_write`, `test_atomic_refund_deduplicates` |
-| Approval expires / is rejected | Durable timer and matching signal | `test_approval_timeout`, `test_approval_rejected` |
-| Read through MCP | Protocol session and strict output contract | `test_real_mcp_read` |
-| Trace correlation | Actual OpenTelemetry exporter | `test_actual_otel_span_matches_local_trace` |
+## Live run
 
-Observed recovery test: the worker was killed after the refund committed; the replacement retried the Activity, returned its existing receipt, and left exactly one write.
-
-[Observed recovery evidence](docs/evidence/worker-recovery.json) · [Architecture and boundaries](docs/ARCHITECTURE.md) · [Code reading guide](docs/LEARN.md).
+Not run yet. The manually dispatched [Live model run](.github/workflows/live-run.yml) needs the `ANTHROPIC_API_KEY` repository secret (or `OPENAI_API_KEY` with a `gpt*` model in the `LLM_MODEL` variable). It runs the real model against the sample scenarios and uploads [live-run.md](docs/evidence/live-run.md) with the raw traces. No paid calls run on regular PRs. To attach a real provider locally, set `AGENT_PROVIDER=litellm`, `LLM_MODEL` and its key in `.env`; set `AGENT_SAMPLE_FAULTS=1` only in the isolated sample stack.
 
 ## Scope
 
-This is a deliberately narrow sample, not a production deployment or a claim about every third-party API. The sample refund is idempotent within its SQLite transaction; external payment or CRM APIs need their own persisted idempotency keys or reconciliation. The local API has no authentication. Live-provider quality and external OTLP delivery require separate verification.
+A deliberately narrow sample, not a production deployment. The sample refund is idempotent within its SQLite transaction; external payment or CRM APIs need their own persisted idempotency keys or reconciliation. The local API has no authentication. Live-model quality and external OTLP delivery need separate verification.
 
 ## Credits
 
