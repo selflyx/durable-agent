@@ -31,7 +31,7 @@ sequenceDiagram
     W-->>T: Return receipt and complete Activity
 ```
 
-The database commits before the worker can acknowledge. The failure test kills a real worker process in that window and starts a replacement. Temporal redelivers the activity; the matching receipt prevents a second refund.
+The database commits before the worker can acknowledge. The failure test kills a real worker process in that window and starts a replacement. Temporal redelivers the activity; the matching receipt prevents a second refund. The `kill_worker` demo does the same in Docker: the worker sends itself `SIGKILL` in that window, and Compose starts it again.
 
 ## Boundaries
 

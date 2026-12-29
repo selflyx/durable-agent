@@ -17,7 +17,7 @@
 - [LiteLLM](https://docs.litellm.ai/) — provider abstraction.
 - [OpenTelemetry Python](https://opentelemetry.io/docs/languages/python/) — spans and exporters.
 
-## CTO questions
+## Questions
 
 | Question | Answer |
 |---|---|

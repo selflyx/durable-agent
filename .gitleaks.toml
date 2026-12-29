@@ -7,6 +7,6 @@ useDefault = true
 description = "Verified sample transaction idempotency identifiers"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''^docs/evidence/(?:worker-recovery\.json|(?:baseline|healthy|regression)/traces/lab-[a-f0-9]+\.json)$''']
+paths = ['''^docs/evidence/(?:worker-recovery\.json)$''']
 regexTarget = "line"
 regexes = ['''^\s*"operation_key"\s*:\s*"[a-f0-9]{64}"\s*,?\s*$''']
