@@ -6,7 +6,7 @@ CONTRACT_VERSION = "1"
 TASK_QUEUE = "durable-agent"
 Fault = Literal["none", "provider_timeout", "rate_limit", "malformed_json",
                 "invalid_schema", "invalid_schema_always", "wrong_tool",
-                "malformed_tool_output", "crash_after_commit"]
+                "malformed_tool_output", "crash_after_commit", "kill_worker"]
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)

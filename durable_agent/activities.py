@@ -1,5 +1,7 @@
 """Nondeterministic model/tool I/O stays outside workflow replay."""
 import asyncio
+import os
+import signal
 from datetime import timedelta
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -82,10 +84,12 @@ class AgentActivities:
                     span["deduplicated"]=dedup
                     span["operation_key"]=expected_key
                     # Test the exact dangerous window: DB commit, then no Activity completion.
-                    if req.fault=="crash_after_commit" and attempt==1:
+                    if req.fault in ("crash_after_commit","kill_worker") and attempt==1:
+                        kill=req.fault=="kill_worker"
                         self.store.record_trace(req.event_id,{"step":"fault.after_commit","attempt":attempt,
-                            "trace_id":span["trace_id"],"operation_key":expected_key,"outcome":"waiting_for_worker_kill",
+                            "trace_id":span["trace_id"],"operation_key":expected_key,"outcome":"worker_killed" if kill else "waiting_for_worker_kill",
                             "input_tokens":None,"output_tokens":None,"estimated_cost_usd":None,"latency_ms":None})
+                        if kill: os.kill(os.getpid(),getattr(signal,"SIGKILL",signal.SIGTERM))
                         await asyncio.sleep(120)
                     return {"result":RefundResult.model_validate(raw).model_dump()}
                 raise PolicyDenied("tool not allowed")

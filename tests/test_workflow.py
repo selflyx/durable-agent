@@ -132,7 +132,9 @@ async def test_real_mcp_read(harness):
     assert out["result"]["order_id"]=="o"
     assert any(e["step"]=="tool.mcp_policy" and e["outcome"]=="ok" for e in store.traces("mcp"))
 
-async def test_worker_process_killed_after_commit_resumes(env,tmp_path):
+@pytest.mark.parametrize("fault",["crash_after_commit","kill_worker"])
+async def test_worker_process_killed_after_commit_resumes(env,tmp_path,fault):
+    event="crash-"+fault
     db=tmp_path/"crash.db"
     store=Store(db)
     store.seed(Order(order_id="o",customer_id="c",total_cents=1000))
@@ -148,26 +150,26 @@ async def test_worker_process_killed_after_commit_resumes(env,tmp_path):
             if not line: raise AssertionError("worker exited before ready")
     p=await launch()
     try:
-        await s.start(request("crash",fault="crash_after_commit"))
-        await approve(s,"crash")
+        await s.start(request(event,fault=fault))
+        await approve(s,event)
         deadline=time.monotonic()+20
-        while not any(e["step"]=="fault.after_commit" for e in store.traces("crash")):
-            assert time.monotonic()<deadline,store.traces("crash")
+        while not any(e["step"]=="fault.after_commit" for e in store.traces(event)):
+            assert time.monotonic()<deadline,store.traces(event)
             await asyncio.sleep(.05)
         before=store.snapshot("o","c")
         assert before["effect_count"]==1 and before["refunded_cents"]==300
-        p.kill()
-        await p.wait()
+        if fault=="crash_after_commit": p.kill()
+        await asyncio.wait_for(p.wait(),timeout=15)
         assert p.returncode!=0
         p=await launch()
-        out=await result(s,"crash")
+        out=await result(s,event)
         assert out["outcome"]=="refund_committed",out
         after=store.snapshot("o","c")
         assert after==before
         assert any(e["step"]=="tool.refund_order" and e["attempt"]>1 and e.get("deduplicated")
-                   for e in store.traces("crash"))
+                   for e in store.traces(event))
         print("RECOVERY_EVIDENCE "+json.dumps({"before":before,"after":after,"workflow":out,
-            "trace":store.traces("crash"),"worker_killed":True},sort_keys=True))
+            "trace":store.traces(event),"worker_killed":True},sort_keys=True))
     finally:
         if p.returncode is None:
             p.kill()

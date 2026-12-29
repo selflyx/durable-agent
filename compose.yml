@@ -61,6 +61,9 @@ services:
   worker:
     build: .
     command: ["python","-m","durable_agent.worker"]
+    # The kill_worker demo ends this process for real. With init it is not PID 1, so the signal works.
+    init: true
+    restart: on-failure
     environment:
       <<: *agent-env
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
