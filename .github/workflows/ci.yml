@@ -19,5 +19,7 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose up --build -d --wait
       - run: docker compose exec -T api python -m durable_agent.demo
+      - run: docker compose exec -T api python -m durable_agent.demo --fault kill_worker
+      - run: docker compose exec -T api python -m durable_agent.demo --fault wrong_tool
       - if: always()
         run: docker compose down -v
